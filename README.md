@@ -1,0 +1,101 @@
+# Fewer layer changes and larger sheets: cut where two traces disagree, then join
+
+A tracer follows papyrus sheets through a scroll scan. Now and then it slips from one layer to the next, and everything after that lies on the wrong turn. These programs find most of those places without anyone looking, cut there, and join the sound parts into larger sheets:
+
+- **`cut.py`** compares two traces of the same slab, made from two different pictures of the papyrus. Where they disagree, one of them has slipped, so the sheet is cut there.
+- **`join.py`** joins the parts of all slabs, and refuses every join that couldn't be rolled papyrus.
+- **`to_tifxyz.py`** writes the sheets as tifxyz meshes for VC3D and the ink programs.
+
+They work on traces of [HerculeX](https://github.com/adambetka2/HerculeX) (`unroll-trace --save-graph`), read no scan and need no graphics card.
+
+![One place in PHerc. 1451](pictures/PHerc1451-z12966.jpg)
+
+*One place in PHerc. 1451, 1.4 mm wide. Left: a single sheet of the trace changes from one layer to the next. Right: the same place after cutting and joining. The points are the traced sheets where they cross this slice.*
+
+## Results
+
+Four scrolls, tested on independent pieces of papyrus ([ATLAS-30K](https://huggingface.co/datasets/Qualzz20/ATLAS-30K)) with the raw scan as judge. All four rows of a scroll start from the same trace and are compared **at the same area**, because cutting alone always looks better when it simply throws papyrus away. HerculeX was run slab by slab, so its own sheets end where a slab ends. "Joined only" shows what joining does by itself. The area is that of the sheets. Layer changes are counted where known pieces lie, which is a small part of it (see Limits).
+
+| Scroll | Area compared, cm2 | | Layer changes in 100 steps of 40 voxels (.4 mm) | Half of the area lies in sheets of at least, cm2 |
+|---|---:|---|---:|---:|
+| **PHerc. 1299**, 22 slabs | 1,536 | HerculeX's trace | 1.32 | 0.86 |
+| | | cut only | 0.32 | 0.14 |
+| | | joined only | 1.16 | 1.63 |
+| | | **cut and joined** | **0.36** | **1.79** |
+| **PHerc. 1451**, 5 slabs | 795 | HerculeX's trace | 0.85 | 3.72 |
+| | | cut only | 0.31 | 0.75 |
+| | | joined only | 0.80 | 6.06 |
+| | | **cut and joined** | **0.32** | **6.27** |
+| **PHerc. 1545**, 5 slabs | 1,025 | HerculeX's trace | 1.18 | 1.41 |
+| | | cut only | 0.40 | 0.23 |
+| | | joined only | 1.19 | 2.43 |
+| | | **cut and joined** | **0.42** | **1.99** |
+| **PHerc. 332**, 5 slabs | 596 | HerculeX's trace | 0.57 | 29.6 |
+| | | cut only | 0.32 | 3.03 |
+| | | joined only | 0.56 | 40.1 |
+| | | **cut and joined** | **0.31** | **24.0** |
+
+- **Three scrolls gain on both counts.** About two thirds of the layer changes are gone, and the sheets are 1.4 to 2.1 times larger. Size comes from joining, which alone gives 1.6 to 1.9 times. The cut is what removes the layer changes.
+- **The mark set beforehand** was half the changes and 1.5 times the size. PHerc. 1299 and 1451 pass. **PHerc. 1545 just misses the size** (1.41 times).
+- **PHerc. 332 fails.** Its trace was good already: the sheets get smaller, and the changes fall by 46%, not by half. There, use the trace as it is or join without cutting.
+- **It costs papyrus.** The cut gives up 32% of the traced area on 1299, 19% on 1451, 34% on 1545 and 16% on 332.
+- **The range** (95 in 100) of the fall, in changes in 100 steps, from drawing the known pieces anew 2,000 times: 1299 -1.27 to -0.71, 1451 -0.73 to -0.33, 1545 -0.93 to -0.61, 332 -0.44 to -0.12.
+- **The judge** was right on 85 to 94 of 100 test steps where the answer is known.
+
+The settings were chosen on PHerc. 814 alone, and the marks and slabs were written down in our dated notes before anything was counted. `results/four-scrolls.csv` has every number.
+
+## Use it
+
+```
+pip install -r requirements.txt
+```
+
+**A first run, about 20 seconds.** `sample/` has two traces of a small part of PHerc. 332:
+
+```
+for u in unit_z05680_05952 unit_z05760_06032; do
+  python3 cut.py sample/first/$u.npz sample/second/$u.npz out --roll rolls.json --scroll PHerc0332
+done
+python3 join.py out/sheets.npz out/unit_*.npz --roll rolls.json --scroll PHerc0332
+python3 to_tifxyz.py out/sheets.npz out/meshes --roll rolls.json --scroll PHerc0332 --least-cm2 0.5
+```
+
+`join.py` should end with 128 sheets, 37 cm2, and `to_tifxyz.py` with 29 meshes, 18 cm2. This only shows that it runs: 332 is the scroll where cutting doesn't pay.
+
+**On your own scroll:**
+
+1. Trace every slab twice with HerculeX, with `--save-graph`, from two different pictures of the papyrus. We used the public sheet prediction (m7) for the first trace and the gaps between sheets from the public lasagna field for the second. Two runs on the same picture repeat the same mistakes and don't help. Slabs must overlap (ours: 768 slices, one every 576) and be named `unit_z<first>_<last>`.
+2. Describe the scroll in a file like `rolls.json`: the middle line of the roll that the tracer was given (z, y, x), its `--curl`, and the voxel size.
+3. `cut.py` for every slab (one to three minutes on four to eight cores), `join.py` once for the scroll (10 to 34 seconds for the scrolls above), then `to_tifxyz.py`. If the second trace was made with the opposite `--curl`, add `--mirrored`.
+
+**Count layer changes yourself:** `count_jumps.py` compares sets of sheets on known pieces, with the raw scan from the public store as judge. `known/` has the pieces of the four scrolls. The traces themselves are several gigabytes and aren't here: `first/` is the folder with your first trace, `sheets.npz` what `join.py` made after the cut.
+
+```
+python3 join.py trace.npz first/unit_z* --unjoined --roll rolls.json --scroll PHerc1451
+python3 count_jumps.py trace.npz sheets.npz --roll rolls.json --scroll PHerc1451 --known known/PHerc1451.npz
+```
+
+## How it works
+
+**Cutting.** Each point of the first trace gets as witness the sheet and turn of the second trace that lies on it. Two neighbors on one traced sheet that have no witness in common mark a place where one of the traces changes layer. Everything within three points of a mark is taken out, what still hangs together is a sound part, and the parts grow back three points. Each trace also votes on which parts belong together, which is what bridges the cuts later.
+
+**Joining.** Parts are linked where slabs overlap and where the votes agree. Links are tried from the strongest to the weakest. Two sheets become one only if the result can still be rolled papyrus: one turn lies at one place only, and a later turn lies further out. In a typical slab set more than half of the links are refused.
+
+No point is moved. Every sheet stays where the tracer put it.
+
+## Limits
+
+- **You need a second trace,** which takes as long as the first, and a second picture. For many scrolls no gap field is published yet.
+- **One change in 240 to 330 steps is left.** The cut can't see a mistake that both traces make.
+- **The known pieces cover little:** 11 cm2 on PHerc. 1299, 13 on 1451, 33 on 1545 and 8 on 332. They lie in 1,150 slices of 1451 and 2,900 of 1299. The numbers speak for those places.
+- **Tested on five slabs** of 1451, 1545 and 332. On 1299 all slabs were traced and joined.
+- **No comparison with a person's tracing** and none with the newest tracers. The comparison is with HerculeX's own trace.
+- **No person has checked the sheets.** Programs did all the counting.
+
+## Credit and license
+
+The code is under the MIT license (`LICENSE`). It reads the files of HerculeX by Adam Betka (MIT), which does the tracing, and holds none of its code. The author of HerculeX hasn't reviewed this. The known pieces in `known/` are from ATLAS-30K by Qualzz20 (MIT, `known/LICENSE`): every fourth position each way, and those of 1451 moved to the scan that the sheets were traced on. The sample traces and pictures are made from the Vesuvius Challenge's open data and keep its license, CC BY-NC 4.0, see `DATA.md`.
+
+## How it was made
+
+AI agents wrote the code and ran the tests under my direction. No outside expert has checked it.
