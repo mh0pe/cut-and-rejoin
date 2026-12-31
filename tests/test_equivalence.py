@@ -54,10 +54,17 @@ def _py_nearest(Q, P, K, I, reach=5.5):
 
 
 def test_shared_header_sha256_matches_verda_offload():
-    peer = ROOT.parent / "verda-offload" / "native" / "vesuvius_spatial_core.h"
+    peer = next(
+        (
+            ROOT.parent / name / "native" / "vesuvius_spatial_core.h"
+            for name in ("vesuvius-accelerators", "verda-offload")
+            if (ROOT.parent / name / "native" / "vesuvius_spatial_core.h").exists()
+        ),
+        None,
+    )
     local = ROOT / "vesuvius_spatial_core.h"
-    if not peer.exists():
-        pytest.skip("verda-offload sibling fork not present")
+    if peer is None:
+        pytest.skip("vesuvius-accelerators sibling fork not present")
     assert hashlib.sha256(local.read_bytes()).digest() == hashlib.sha256(peer.read_bytes()).digest()
 
 
