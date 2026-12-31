@@ -143,6 +143,8 @@ def steps(S, R):
             m = (np.abs(fq) <= ON) | bad
             E.append(np.c_[np.full(m.sum(), n), p[m], q[m], bad[m], gg[m], tt[m]].astype(np.int64))
             F.append(np.c_[fp[m], fq[m]].astype('f4'))
+    if not E:
+        raise SystemExit("No overlapping sheet points found on the supplied known pieces.")
     return np.concatenate(E), np.concatenate(F)
 
 
