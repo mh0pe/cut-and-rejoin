@@ -1,0 +1,7 @@
+scope,backend,vcpus,elapsed,unit_z05680_05952_cut_s,sheets_cm2,meshes_cm2,parity,notes
+full_sample_pipeline,numba_cold_jit,4,68.850 s,43,128 / 37,29 / 18,baseline,"Fresh NUMBA_CACHE_DIR; 2x cut.py + join.py + to_tifxyz.py --least-cm2 0.5"
+full_sample_pipeline,numba_warm_jit,4,32.547 s,,128 / 37,29 / 18,"121/121 data & mesh files byte-identical","Reused NUMBA_CACHE_DIR; only unit_z05680_05952.json elapsed seconds differ"
+full_sample_pipeline,native_openmp,4,31.279 s,8,128 / 37,29 / 18,"121/121 data & mesh files byte-identical","Compiled with -fopenmp and run with OMP_WAIT_POLICY=PASSIVE; only JSON elapsed seconds differ"
+isolated_cells_sort_nearest,numba_cold_jit,4,3514.1 ms,,,,baseline,"unit_z05680_05952 (682243 vs 733216 float32 points); includes JIT compilation"
+isolated_cells_sort_nearest,numba_warm_jit,4,487.0 ms,,,,exact_match,"unit_z05680_05952 (682243 vs 733216 float32 points); avg of 5 runs"
+isolated_cells_sort_nearest,native_openmp,4,507.3 ms,,,,exact_match,"6.93x faster than cold JIT; exact key and index equality vs Numba"
