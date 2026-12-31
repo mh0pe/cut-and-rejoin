@@ -14,7 +14,7 @@ A 3D papyrus sheet tracer such as [HerculeX](https://github.com/adambetka2/Hercu
 - **[`to_tifxyz.py`](to_tifxyz.py)** exports joined sheets as **`tifxyz` 3D surface coordinate meshes** (`z.tif`, `y.tif`, `x.tif` 2D coordinate grids plus `meta.json` mapping unfolded page pixels to 3D scan voxels) for `VC3D` and downstream ink-detection readers.
 - **[`count_jumps.py`](count_jumps.py)** measures layer-change rates at equal area against **`ATLAS-30K` reference papyrus pieces** ([`Qualzz20/ATLAS-30K`](https://huggingface.co/datasets/Qualzz20/ATLAS-30K), independently traced reference patches in [`known/`](known)) using the raw CT scan as judge.
 
-The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`](vesuvius_spatial_core.h) with [`mh0pe/vesuvius-accelerators`](https://github.com/mh0pe/vesuvius-accelerators), [`scans.py`](scans.py) delegates to `vesuvius_core` when installed (with a standalone OME-Zarr / `.vcd3d.zarr` fallback), and [`sheet_recovery_v3/`](sheet_recovery_v3) provides standalone v3 flattening, multi-witness layer-step cutting, and outer-wrapping detection helpers.
+The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`](vesuvius_spatial_core.h) with [`mh0pe/vesuvius-accelerators`](https://github.com/mh0pe/vesuvius-accelerators), [`scans.py`](scans.py) delegates to `vesuvius_core` when installed (with a standalone OME-Zarr / `.vcd3d.zarr` fallback), [`sheet_recovery_v3/`](sheet_recovery_v3) provides standalone v3 flattening, multi-witness layer-step cutting, and outer-wrapping detection helpers, and [`unroll_skeleton/`](unroll_skeleton), [`continuation/`](continuation), and [`geometry_qa/`](geometry_qa) provide portable pure-`numpy`/`scipy` winding-field skeleton, column/harmonic continuation, and label-free geometry QA packages.
 
 ![One place in PHerc. 1451](pictures/PHerc1451-z12966.jpg)
 
@@ -32,6 +32,7 @@ The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`
 - [Docker](#docker)
 - [Optional native neighbor lookup](#optional-native-neighbor-lookup)
 - [Sheet Recovery v3](#sheet-recovery-v3)
+- [Unroll Skeleton, Continuation & Geometry QA](#unroll-skeleton-continuation--geometry-qa)
 - [How it works](#how-it-works)
 - [Limits & provenance](#limits--provenance)
   - [When not to use this](#when-not-to-use-this)
@@ -237,6 +238,28 @@ Expected output:
 ```text
 flattened shape: (21, 22, 3) kept: 400 within5: 1.0
 air threshold: 86
+```
+
+## Unroll Skeleton, Continuation & Geometry QA
+
+Three standalone, pure-`numpy`/`scipy` CPU packages extend `cut-and-rejoin` with volumetric winding-field estimation, inter-slab sheet continuation, and label-free geometry quality assurance (covered on synthetic fixtures in [`tests/test_skeleton_continuation_qa.py`](tests/test_skeleton_continuation_qa.py)):
+
+- **[`unroll_skeleton/`](unroll_skeleton) ([`unroll_skeleton/README.md`](unroll_skeleton/README.md)) — Winding-field solver skeleton, edge classifiers & resumable traversal:**
+  - [`unroll_skeleton/contract.py`](unroll_skeleton/contract.py) & [`unroll_skeleton/traversal.py`](unroll_skeleton/traversal.py): `(W, M)` unroll output contract (`UnrollOutput`, `Constraint`, `CPAPoint`, `GuardResult`, `SolverIdentity`, `ChunkCache`) and deterministic multi-pass chunk revisit planning (`plan_revisit_traversal`, `covering_chunks`) with CRC32-checked fsync journaling (`CheckpointJournal`, `traverse`).
+  - [`unroll_skeleton/solver_s.py`](unroll_skeleton/solver_s.py) & [`unroll_skeleton/cpa.py`](unroll_skeleton/cpa.py): truncated Generalized Winding Number (GWN) dipole field + Jacobi-preconditioned sparse graph-Laplacian CG winding solver (`SolverSConfig`, `solve`, `quantize_field`), synthetic constraint generation (`synthesize_constraints`), JSON label parsing (`parse_wrap_labels`), CPA agreement-coverage curves (`agreement_coverage_curve`), and 2-D/3-D winding-jump guards (`consistency_guard`).
+  - [`unroll_skeleton/edge_classifier.py`](unroll_skeleton/edge_classifier.py), [`unroll_skeleton/surface_coherence.py`](unroll_skeleton/surface_coherence.py), & [`unroll_skeleton/winding_gradient_composite.py`](unroll_skeleton/winding_gradient_composite.py): 1-D scan-line intensity-valley crossing-edge detectors (`intensity_valley_edges`, `intensity_valley_edges_depth_weighted`, `parabolic_valley_refinement`), local `k`-NN oriented-point coherence (`normal_field_consistency`, `local_plane_flatness`, `opposing_normal_funnel_score`), and discrete winding-gradient path integration (`build_edge_lookup`, `generate_staircase_path`, `path_integrate`).
+- **[`continuation/`](continuation) ([`continuation/README.md`](continuation/README.md)) — Normal-dyad column tracing, anisotropic harmonic gap bridging & chart continuation:**
+  - [`continuation/finite_columns.py`](continuation/finite_columns.py) & [`continuation/physical_dyad.py`](continuation/physical_dyad.py): trilinear unoriented surface-normal dyad (`n ⊗ n`) interpolation with relative eigengap gating, sign-continuous normal transport (`orient_column_normal`), 160-step column tracing (`trace_column`, `admit_cube`), shifted row-cross-product eigenvector refinement (`refine_principal_axis`), and vectorized multi-seed stepping (`finite_dyad_scan`, `make_finite_dyad_scan`).
+  - [`continuation/harmonic_gap.py`](continuation/harmonic_gap.py): structure-tensor normal extraction (`normal_axes`), anisotropic/isotropic/axis-permuted 7-point Laplacian stencils (`edge_weights`, `Stencil`), Jacobi-PCG defect-correction harmonic solver (`cpu_correction`, `solve`), linear area-quota reconstruction (`area_quotas`, `reconstruct`), and slice distance/occupancy metrics (`distances`, `occupancy`).
+  - [`continuation/trace_continuation.py`](continuation/trace_continuation.py): regular `(H, W, 3)` surface trace chart indexing (`Grid`), vertical layer-stack ordering (`stack_at`, `neighbors`), inter-sheet gap stratification (`group`), and chart-connected distance-matched triplet sampling (`match_one`, `sample_cohort`).
+- **[`geometry_qa/`](geometry_qa) ([`geometry_qa/README.md`](geometry_qa/README.md)) — Label-free surface QA, exact UV injectivity, BCPA scoring & relabel invariance:**
+  - [`geometry_qa/non_crossing.py`](geometry_qa/non_crossing.py), [`geometry_qa/winding_integrality.py`](geometry_qa/winding_integrality.py), & [`geometry_qa/uv_injectivity.py`](geometry_qa/uv_injectivity.py): consecutive-surface non-crossing indicators (`non_crossing_inputs`), skipped-wrap cost-window indicators (`winding_integrality_inputs`), and exact rational (`fractions.Fraction` + Shewchuk error bound + Sutherland-Hodgman clipping) triangle-mesh UV injectivity audits (`uv_injectivity`).
+  - [`geometry_qa/constraints.py`](geometry_qa/constraints.py), [`geometry_qa/bcpa.py`](geometry_qa/bcpa.py), [`geometry_qa/interval.py`](geometry_qa/interval.py), & [`geometry_qa/relabel_invariance.py`](geometry_qa/relabel_invariance.py): 3-D `REL`/`SAME` cube constraint building (`build_cube_constraints`, `line_box_distance`), paired-arm Balanced Constraint-Pair Agreement (`score_pair`, `quantize_half_even`), paired group-bootstrap confidence intervals (`leg_difference_interval`), and component-ID relabel invariance (`measure_relabel_invariance`).
+
+Run the package coverage suite on synthetic fixtures:
+
+```bash
+python3 -m pytest --cov=unroll_skeleton --cov=continuation --cov=geometry_qa --cov-fail-under=95 tests/test_skeleton_continuation_qa.py
 ```
 
 ## How it works
