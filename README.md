@@ -37,7 +37,8 @@ Four scrolls, tested on independent pieces of papyrus ([ATLAS-30K](https://huggi
 
 - **Three scrolls gain on both counts.** About two thirds of the layer changes are gone, and the sheets are 1.4 to 2.1 times larger. Size comes from joining, which alone gives 1.6 to 1.9 times. The cut is what removes the layer changes.
 - **The mark set beforehand** was half the changes and 1.5 times the size. PHerc. 1299 and 1451 pass. **PHerc. 1545 just misses the size** (1.41 times).
-- **PHerc. 332 fails.** Its trace was good already: the sheets get smaller, and the changes fall by 46%, not by half. There, use the trace as it is or join without cutting.
+- **The overall test missed its criterion.** It required both improvements on PHerc. 1299, 1451 and 1545.
+- **PHerc. 332 misses both targets.** Its trace was good already: the sheets get smaller, and the changes fall by 46%, not by half. There, use the trace as it is or join without cutting.
 - **It costs papyrus.** The cut gives up 32% of the traced area on 1299, 19% on 1451, 34% on 1545 and 16% on 332.
 - **The range** (95 in 100) of the fall, in changes in 100 steps, from drawing the known pieces anew 2,000 times: 1299 -1.27 to -0.71, 1451 -0.73 to -0.33, 1545 -0.93 to -0.61, 332 -0.44 to -0.12.
 - **The judge** was right on 85 to 94 of 100 test steps where the answer is known.
@@ -50,7 +51,7 @@ The settings were chosen on PHerc. 814 alone, and the marks and slabs were writt
 pip install -r requirements.txt
 ```
 
-**A first run, about 20 seconds.** `sample/` has two traces of a small part of PHerc. 332:
+**A first run on a CPU.** `sample/` has two traces of a small part of PHerc. 332:
 
 ```
 for u in unit_z05680_05952 unit_z05760_06032; do
@@ -68,12 +69,22 @@ python3 to_tifxyz.py out/sheets.npz out/meshes --roll rolls.json --scroll PHerc0
 2. Describe the scroll in a file like `rolls.json`: the middle line of the roll that the tracer was given (z, y, x), its `--curl`, and the voxel size.
 3. `cut.py` for every slab (one to three minutes on four to eight cores), `join.py` once for the scroll (10 to 34 seconds for the scrolls above), then `to_tifxyz.py`. If the second trace was made with the opposite `--curl`, add `--mirrored`.
 
-**Count layer changes yourself:** `count_jumps.py` compares sets of sheets on known pieces, with the raw scan from the public store as judge. `known/` has the pieces of the four scrolls. The traces themselves are several gigabytes and aren't here: `first/` is the folder with your first trace, `sheets.npz` what `join.py` made after the cut.
+**Count layer changes yourself:** `count_jumps.py` compares sets of sheets on known pieces, with the raw scan from the public store as judge. `known/` has the pieces of the four scrolls. The package includes the reference surfaces and summary CSV. The original paired traces and per-step tables are incomplete, so the full benchmark cannot be rerun exactly from this release. For the example below, put your first trace in `first/` and use the `sheets.npz` that `join.py` made after the cut.
 
 ```
 python3 join.py trace.npz first/unit_z* --unjoined --roll rolls.json --scroll PHerc1451
 python3 count_jumps.py trace.npz sheets.npz --roll rolls.json --scroll PHerc1451 --known known/PHerc1451.npz
 ```
+
+## Optional native neighbor lookup
+
+The CPU kernels from the Verda work are available for `cut.py` and `join.py`. They use the same eight-voxel cells and nearest-point rules as the Numba version.
+
+```sh
+cc -std=c99 -O3 -ffp-contract=off -fPIC -shared native_neighbors.c -o libnative_neighbors.so
+```
+
+Use the same commands above once the library is built. The compiler is only needed for this optional build. The tools use the Numba neighbor implementation when the library is absent. Numba still runs the other stages, including the sheet-order checks. The native lookup matched more than 1.4 million reference queries on the two PHerc. 332 sample slabs. The cut, joined and exported outputs were byte-identical.
 
 ## How it works
 
@@ -94,7 +105,7 @@ No point is moved. Every sheet stays where the tracer put it.
 
 ## Credit and license
 
-The code is under the MIT license (`LICENSE`). It reads the files of HerculeX by Adam Betka (MIT), which does the tracing, and holds none of its code. The author of HerculeX hasn't reviewed this. The known pieces in `known/` are from ATLAS-30K by Qualzz20 (MIT, `known/LICENSE`): every fourth position each way, and those of 1451 moved to the scan that the sheets were traced on. The sample traces and pictures are made from the Vesuvius Challenge's open data and keep its license, CC BY-NC 4.0, see `DATA.md`.
+The code is under the MIT license (`LICENSE`). It reads the files of HerculeX by Adam Betka (MIT), which does the tracing, and holds none of its code. The author of HerculeX hasn't reviewed this. Related trace repair tools include [OneSheet](https://github.com/praysimanjuntak/onesheet), [layerslip](https://github.com/cwklurks/layerslip), [fiberjoin](https://github.com/rotem4997/fiberjoin) and [sheetvote](https://github.com/samvsnvsn/sheetvote). We compared the four variants in this repository with the original slab-by-slab HerculeX trace. The known pieces in `known/` are from ATLAS-30K by Qualzz20 (MIT, `known/LICENSE`): every fourth position each way, and those of 1451 moved to the scan that the sheets were traced on. The sample traces and pictures are made from the Vesuvius Challenge's open data and keep its license, CC BY-NC 4.0, see `DATA.md`.
 
 ## How it was made
 
