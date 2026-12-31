@@ -1,0 +1,243 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install system fonts and Python dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest pytest-cov Pillow
+
+      - name: Build native neighbor library
+        run: |
+          cc -std=c99 -O3 -ffp-contract=off -fopenmp -fPIC -shared native_neighbors.c -o libnative_neighbors.so
+
+      - name: Run pytest suite (JIT enabled)
+        run: |
+          OMP_WAIT_POLICY=PASSIVE python -m pytest -q
+
+      - name: Run coverage gate (>= 95%) and verify assets/coverage.svg
+        run: |
+          NUMBA_DISABLE_JIT=1 OMP_WAIT_POLICY=PASSIVE python -m pytest \
+            --cov=. \
+            --cov-config=.coveragerc \
+            --cov-report=term-missing \
+            --cov-report=json:/tmp/cov.json \
+            --cov-fail-under=95
+          python - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          cov = json.loads(Path("/tmp/cov.json").read_text(encoding="utf-8"))
+          measured = float(cov["totals"]["percent_covered"])
+          assert measured >= 95.0, f"Coverage {measured:.2f}% < 95.0%"
+
+          badge_path = Path("assets/coverage.svg")
+          assert badge_path.is_file(), "Missing assets/coverage.svg"
+          svg = badge_path.read_text(encoding="utf-8")
+          matches = re.findall(r"([0-9]+(?:\.[0-9]+)?)%", svg)
+          assert matches, f"No percentage found in assets/coverage.svg:\n{svg}"
+          badge_pct = float(matches[-1])
+          assert badge_pct >= 95.0, f"Badge percentage {badge_pct:.1f}% < 95.0%"
+          assert abs(badge_pct - measured) <= 1.0, (
+              f"Badge {badge_pct:.1f}% differs from measured {measured:.2f}% by > 1.0 pp"
+          )
+          print(f"Verified coverage badge {badge_pct:.1f}% against measured {measured:.2f}%.")
+          PY
+
+      - name: Run Quick Start pipeline end-to-end on sample/
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/cr_ci_out
+          {
+            for u in unit_z05680_05952 unit_z05760_06032; do
+              OMP_WAIT_POLICY=PASSIVE python cut.py "sample/first/$u.npz" "sample/second/$u.npz" /tmp/cr_ci_out --roll rolls.json --scroll PHerc0332
+            done
+            OMP_WAIT_POLICY=PASSIVE python join.py /tmp/cr_ci_out/sheets.npz /tmp/cr_ci_out/unit_*.npz --roll rolls.json --scroll PHerc0332
+            OMP_WAIT_POLICY=PASSIVE python to_tifxyz.py /tmp/cr_ci_out/sheets.npz /tmp/cr_ci_out/meshes --roll rolls.json --scroll PHerc0332 --least-cm2 0.5
+          } | tee /tmp/cr_ci_stdout.txt
+          python - <<'PY'
+          from pathlib import Path
+          out = Path("/tmp/cr_ci_stdout.txt").read_text(encoding="utf-8")
+          expected_substrings = [
+              '"slab": "unit_z05680_05952", "points": 682243, "traces_disagree": 0.0247',
+              '"slab": "unit_z05760_06032", "points": 687076, "traces_disagree": 0.0236',
+              "parts 444 | turns rise inward in 1.0 | links 1261",
+              "links that close a ring rightly 107 wrongly 0 | refused 841 | joined 313",
+              "sheets 128 | cm2: all 37 largest [1.2, 1.2, 0.9, 0.9, 0.9, 0.8] | in sheets of 3 cm2 and more: 0 | half of the area in sheets of at least 0.52",
+              "meshes 29 cm2 18 in /tmp/cr_ci_out/meshes",
+          ]
+          for sub in expected_substrings:
+              assert sub in out, f"Missing expected Quick Start output {sub!r} in:\n{out}"
+          sheets_csv = Path("/tmp/cr_ci_out/meshes/SHEETS.csv")
+          assert sheets_csv.is_file(), "Expected SHEETS.csv to be written"
+          rows = sheets_csv.read_text(encoding="utf-8").strip().splitlines()
+          assert len(rows) == 30, f"Expected header + 29 mesh rows in SHEETS.csv, got {len(rows)}"
+          PY
+
+      - name: Verify sheet_recovery_v3 example
+        run: |
+          python - <<'PY'
+          import numpy as np
+          from sheet_recovery_v3 import flat, layers, wrapping
+
+          r, c = np.meshgrid(np.arange(20, dtype=np.float32), np.arange(20, dtype=np.float32), indexing="ij")
+          V = np.stack([r * 8.0, c * 8.0, np.zeros_like(r)], axis=-1)
+          N, O_px, stats = flat.flatten(V, step=2)
+          assert N.shape == (21, 22, 3) and stats["kept"] == 400 and stats["within5"] == 1.0, stats
+
+          hist = np.zeros(256, dtype=int)
+          hist[35:55] = 500
+          hist[120:150] = 300
+          assert wrapping.air(hist, g=135) == 86
+          assert callable(layers.cut) and callable(layers.parts) and callable(layers.bond)
+          PY
+
+      - name: Rebuild charts and revert working tree PNGs
+        run: |
+          python results/charts.py && git checkout -- results/*.png
+
+      - name: Validate Markdown links, TOC anchors, code fences, and worklog crosslink
+        run: |
+          python - <<'PY'
+          import re
+          import urllib.parse
+          from pathlib import Path
+
+          ROOT = Path(".").resolve()
+          md_files = sorted(p for p in ROOT.rglob("*.md") if ".git" not in p.parts)
+          assert md_files, "No Markdown files found"
+
+          def gfm_slug(heading_text: str) -> str:
+              s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading_text)
+              s = s.replace("`", "").replace("*", "")
+              s = s.strip().lower()
+              s = re.sub(r"[^\w\- ]", "", s)
+              return s.replace(" ", "-")
+
+          slugs_by_file: dict[Path, set[str]] = {}
+          for md in md_files:
+              lines = md.read_text(encoding="utf-8").splitlines()
+              in_fence = False
+              fence_char = ""
+              fence_len = 0
+              counts: dict[str, int] = {}
+              file_slugs: set[str] = set()
+              for idx, line in enumerate(lines, start=1):
+                  m_fence = re.match(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$", line)
+                  if not in_fence and m_fence:
+                      marker, info = m_fence.group(1), m_fence.group(2).strip()
+                      if md.name == "README.md" or info == "":
+                          assert info != "", f"{md}:{idx}: untagged fenced code block"
+                      in_fence = True
+                      fence_char = marker[0]
+                      fence_len = len(marker)
+                      continue
+                  if in_fence and m_fence:
+                      marker, rest = m_fence.group(1), m_fence.group(2).strip()
+                      if marker[0] == fence_char and len(marker) >= fence_len and rest == "":
+                          in_fence = False
+                      continue
+                  if not in_fence:
+                      m_head = re.match(r"^[ ]{0,3}#{1,6}\s+(.+?)\s*#*$", line)
+                      if m_head:
+                          base = gfm_slug(m_head.group(1))
+                          n = counts.get(base, 0)
+                          counts[base] = n + 1
+                          file_slugs.add(base if n == 0 else f"{base}-{n}")
+              assert not in_fence, f"{md}: unclosed fenced code block"
+              slugs_by_file[md.resolve()] = file_slugs
+
+          readme = (ROOT / "README.md").resolve()
+          readme_lines = readme.read_text(encoding="utf-8").splitlines()
+          assert readme_lines[0] == "# Fewer layer changes and larger sheets: cut where two traces disagree, then join", (
+              f"Unexpected README line 1: {readme_lines[0]!r}"
+          )
+          assert readme_lines[2] == "*Part of my [Vesuvius Challenge work log](https://github.com/mh0pe/vesuvius-worklog).*", (
+              f"Unexpected README line 3: {readme_lines[2]!r}"
+          )
+
+          readme_anchors_checked = 0
+          for md in md_files:
+              lines = md.read_text(encoding="utf-8").splitlines()
+              in_fence = False
+              fence_char = ""
+              fence_len = 0
+              for idx, line in enumerate(lines, start=1):
+                  m_fence = re.match(r"^[ ]{0,3}(`{3,}|~{3,})(.*)$", line)
+                  if not in_fence and m_fence:
+                      in_fence = True
+                      fence_char = m_fence.group(1)[0]
+                      fence_len = len(m_fence.group(1))
+                      continue
+                  if in_fence and m_fence:
+                      marker, rest = m_fence.group(1), m_fence.group(2).strip()
+                      if marker[0] == fence_char and len(marker) >= fence_len and rest == "":
+                          in_fence = False
+                      continue
+                  if in_fence:
+                      continue
+                  stripped = re.sub(r"`+[^`]*`+", "", line)
+                  for m_link in re.finditer(r"!?\[[^\]]*\]\(([^)]+)\)", stripped):
+                      raw = m_link.group(1).strip()
+                      if raw.startswith("<") and raw.endswith(">"):
+                          raw = raw[1:-1].strip()
+                      else:
+                          raw = raw.split()[0]
+                      if raw.startswith(("http://", "https://", "mailto:")):
+                          continue
+                      path_part, has_hash, frag = raw.partition("#")
+                      if not path_part:
+                          assert has_hash and frag, f"{md}:{idx}: empty link target"
+                          assert frag in slugs_by_file[md.resolve()], (
+                              f"{md}:{idx}: broken anchor #{frag} (available: {sorted(slugs_by_file[md.resolve()])})"
+                          )
+                          if md.resolve() == readme:
+                              readme_anchors_checked += 1
+                      else:
+                          target = (md.parent / urllib.parse.unquote(path_part)).resolve()
+                          assert target.exists(), f"{md}:{idx}: broken relative link {raw!r} -> {target}"
+                          assert ROOT in target.parents or target == ROOT, (
+                              f"{md}:{idx}: link escapes repository root: {raw!r}"
+                          )
+                          if has_hash and frag and target.suffix.lower() == ".md":
+                              assert frag in slugs_by_file[target], (
+                                  f"{md}:{idx}: broken anchor {raw!r} in {target.name}"
+                              )
+          assert readme_anchors_checked >= 10, f"Expected >= 10 TOC anchors in README.md, checked {readme_anchors_checked}"
+          print(f"Markdown validation passed across {len(md_files)} files ({readme_anchors_checked} README anchors checked).")
+          PY
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and run Docker test container
+        run: |
+          docker build -t cut-and-rejoin:ci .
+          docker run --rm cut-and-rejoin:ci
