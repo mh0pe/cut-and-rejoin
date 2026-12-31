@@ -72,6 +72,10 @@ jobs:
         run: |
           python -m pytest --cov=unroll_skeleton --cov=continuation --cov=geometry_qa --cov-fail-under=95 tests/test_skeleton_continuation_qa.py
 
+      - name: Run turn_placement coverage gate
+        run: |
+          python -m pytest --cov=turn_placement --cov-fail-under=95 tests/test_turn_placement.py
+
       - name: Run Quick Start pipeline end-to-end on sample/
         run: |
           set -euo pipefail
