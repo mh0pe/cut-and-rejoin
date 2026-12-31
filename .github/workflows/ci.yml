@@ -52,12 +52,16 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           out = Path("/tmp/cr_ci_stdout.txt").read_text(encoding="utf-8")
-          assert ("sheets 128 | cm2: all 37" in out or "128 sheets, 37 cm2" in out), (
-              f"Expected 128 sheets / 37 cm2 in join.py stdout, got:\n{out}"
-          )
-          assert ("meshes 29 cm2 18" in out or "29 meshes, 18 cm2" in out), (
-              f"Expected 29 meshes / 18 cm2 in to_tifxyz.py stdout, got:\n{out}"
-          )
+          expected_substrings = [
+              '"slab": "unit_z05680_05952", "points": 682243, "traces_disagree": 0.0247',
+              '"slab": "unit_z05760_06032", "points": 687076, "traces_disagree": 0.0236',
+              "parts 444 | turns rise inward in 1.0 | links 1261",
+              "links that close a ring rightly 107 wrongly 0 | refused 841 | joined 313",
+              "sheets 128 | cm2: all 37 largest [1.2, 1.2, 0.9, 0.9, 0.9, 0.8] | in sheets of 3 cm2 and more: 0 | half of the area in sheets of at least 0.52",
+              "meshes 29 cm2 18 in /tmp/cr_ci_out/meshes",
+          ]
+          for sub in expected_substrings:
+              assert sub in out, f"Missing expected Quick Start output {sub!r} in:\n{out}"
           sheets_csv = Path("/tmp/cr_ci_out/meshes/SHEETS.csv")
           assert sheets_csv.is_file(), "Expected SHEETS.csv to be written"
           rows = sheets_csv.read_text(encoding="utf-8").strip().splitlines()

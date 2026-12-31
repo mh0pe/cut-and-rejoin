@@ -124,8 +124,8 @@ OMP_WAIT_POLICY=PASSIVE python3 -m pytest -q
 Expected test output (in a standalone checkout where the sibling `vesuvius-accelerators` repository is absent, one cross-repo header-hash check is skipped):
 
 ```text
-.s..                                                                     [100%]
-3 passed, 1 skipped
+s...                                                                     [100%]
+3 passed, 1 skipped in 2.59s
 ```
 
 **First run on a CPU (`sample/` PHerc. 332 pipeline).** [`sample/`](sample) contains two traces (`sample/first/` from `m7` and `sample/second/` from lasagna) of a two-slab region of `PHerc. 332` (`z = 5680..6032`):
@@ -138,14 +138,14 @@ python3 join.py out/sheets.npz out/unit_*.npz --roll rolls.json --scroll PHerc03
 python3 to_tifxyz.py out/sheets.npz out/meshes --roll rolls.json --scroll PHerc0332 --least-cm2 0.5
 ```
 
-**Expected output** (`join.py` ends with `128 sheets, 37 cm2` — printed as `sheets 128 | cm2: all 37 ...` — and `to_tifxyz.py` ends with `29 meshes, 18 cm2` — printed as `meshes 29 cm2 18 in out/meshes`):
+**Expected output** (`join.py` ends with `128 sheets, 37 cm2` — `sheets 128 | cm2: all 37 ...` — and `to_tifxyz.py` ends with `29 meshes, 18 cm2` — `meshes 29 cm2 18 in out/meshes`; elapsed seconds vary by CPU):
 
 ```text
-{"slab": "unit_z05680_05952", "points": 682243, ...}
-{"slab": "unit_z05760_06032", "points": 687076, ...}
-parts ... | turns rise ... | links ... s
-links that close a ring rightly ... wrongly ... | refused ... | joined ... s
-sheets 128 | cm2: all 37 largest [...] | in sheets of 3 cm2 and more: ... | half of the area in sheets of at least ... | ... s
+{"slab": "unit_z05680_05952", "points": 682243, "traces_disagree": 0.0247, "no_second_trace": 0.0611, "kept": 0.8509, "parts": 218, "largest_cm2": [0.91, 0.9, 0.7, 0.63, 0.62], "seconds": 18}
+{"slab": "unit_z05760_06032", "points": 687076, "traces_disagree": 0.0236, "no_second_trace": 0.0618, "kept": 0.8647, "parts": 226, "largest_cm2": [0.88, 0.84, 0.72, 0.72, 0.63], "seconds": 4}
+parts 444 | turns rise inward in 1.0 | links 1261 1 s
+links that close a ring rightly 107 wrongly 0 | refused 841 | joined 313 5 s
+sheets 128 | cm2: all 37 largest [1.2, 1.2, 0.9, 0.9, 0.9, 0.8] | in sheets of 3 cm2 and more: 0 | half of the area in sheets of at least 0.52 | 5 s
 meshes 29 cm2 18 in out/meshes
 ```
 
