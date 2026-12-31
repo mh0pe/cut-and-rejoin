@@ -1,5 +1,7 @@
 # Fewer layer changes and larger sheets: cut where two traces disagree, then join
 
+*Part of my [Vesuvius Challenge work log](https://github.com/mh0pe/vesuvius-worklog).*
+
 A tracer follows papyrus sheets through a scroll scan. Now and then it slips from one layer to the next, and everything after that lies on the wrong turn. These programs find most of those places without anyone looking, cut there, and join the sound parts into larger sheets:
 
 - **`cut.py`** compares two traces of the same slab, made from two different pictures of the papyrus. Where they disagree, one of them has slipped, so the sheet is cut there.
