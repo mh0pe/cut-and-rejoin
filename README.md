@@ -14,7 +14,7 @@ A 3D papyrus sheet tracer such as [HerculeX](https://github.com/adambetka2/Hercu
 - **[`to_tifxyz.py`](to_tifxyz.py)** exports joined sheets as **`tifxyz` 3D surface coordinate meshes** (`z.tif`, `y.tif`, `x.tif` 2D coordinate grids plus `meta.json` mapping unfolded page pixels to 3D scan voxels) for `VC3D` and downstream ink-detection readers.
 - **[`count_jumps.py`](count_jumps.py)** measures layer-change rates at equal area against **`ATLAS-30K` reference papyrus pieces** ([`Qualzz20/ATLAS-30K`](https://huggingface.co/datasets/Qualzz20/ATLAS-30K), independently traced reference patches in [`known/`](known)) using the raw CT scan as judge.
 
-The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`](vesuvius_spatial_core.h) with [`mh0pe/vesuvius-accelerators`](https://github.com/mh0pe/vesuvius-accelerators), [`scans.py`](scans.py) delegates to `vesuvius_core` when installed (with a standalone OME-Zarr / `.vcd3d.zarr` fallback), [`sheet_recovery_v3/`](sheet_recovery_v3) provides standalone v3 flattening, multi-witness layer-step cutting, and outer-wrapping detection helpers, and [`unroll_skeleton/`](unroll_skeleton), [`continuation/`](continuation), and [`geometry_qa/`](geometry_qa) provide portable pure-`numpy`/`scipy` winding-field skeleton, column/harmonic continuation, and label-free geometry QA packages.
+The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`](vesuvius_spatial_core.h) with [`mh0pe/vesuvius-accelerators`](https://github.com/mh0pe/vesuvius-accelerators), [`scans.py`](scans.py) delegates to `vesuvius_core` when installed (with a standalone OME-Zarr / `.vcd3d.zarr` fallback), [`sheet_recovery_v3/`](sheet_recovery_v3) provides standalone v3 flattening, multi-witness layer-step cutting, and outer-wrapping detection helpers, [`unroll_skeleton/`](unroll_skeleton), [`continuation/`](continuation), and [`geometry_qa/`](geometry_qa) provide portable pure-`numpy`/`scipy` winding-field skeleton, column/harmonic continuation, and label-free geometry QA packages, and [`turn_placement/`](turn_placement) provides pure-`numpy`/`scipy` exact combinatorial turn-placement, sheet-numbering, and fibre-ribbon sheet-identity solvers.
 
 ![One place in PHerc. 1451](pictures/PHerc1451-z12966.jpg)
 
@@ -33,6 +33,7 @@ The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`
 - [Optional native neighbor lookup](#optional-native-neighbor-lookup)
 - [Sheet Recovery v3](#sheet-recovery-v3)
 - [Unroll Skeleton, Continuation & Geometry QA](#unroll-skeleton-continuation--geometry-qa)
+- [Turn Placement and Sheet Identity](#turn-placement-and-sheet-identity)
 - [How it works](#how-it-works)
 - [Limits & provenance](#limits--provenance)
   - [When not to use this](#when-not-to-use-this)
@@ -260,6 +261,36 @@ Run the package coverage suite on synthetic fixtures:
 
 ```bash
 python3 -m pytest --cov=unroll_skeleton --cov=continuation --cov=geometry_qa --cov-fail-under=95 tests/test_skeleton_continuation_qa.py
+```
+
+## Turn Placement and Sheet Identity
+
+[`turn_placement/`](turn_placement) (`from turn_placement import ordered_turns, native_turns, sheet_numbers, sheet_identity`; see [`turn_placement/README.md`](turn_placement/README.md)) provides four pure-`numpy`/`scipy` packages for global spiral turn placement, orthogonal-fibre sheet numbering, and row-by-row sheet-identity verification without compiled solver dependencies:
+
+- **[`turn_placement/ordered_turns.py`](turn_placement/ordered_turns.py) — Ordered multi-surface spiral turn placement & stack tracking:**
+  - Exact multi-surface $s$-$t$ minimum-cut solver (`ordered_turns.solve`, cross-checked against dual-simplex HiGHS LP `ordered_turns.solve_lp` and exhaustive `ordered_turns.brute`) extending Li, Wu, Chen & Sonka (IEEE TPAMI 2006) with wrap-around spiral continuation (`follow`), structure-tensor lead tables (`ordered_turns.slopes`, `ordered_turns.leads`), coarse-to-fine tracking (`ordered_turns.track`), joint multi-depth stack placement (`ordered_turns.track_stack`), and turn-jump scoring (`ordered_turns.judge`, `ordered_turns.merges`, `ordered_turns.line_error`).
+- **[`turn_placement/native_turns.py`](turn_placement/native_turns.py) — Winding cross-sections, seam verification, and banded turn solvers:**
+  - Pure-NumPy 2D marching-squares plane slicing of 3D winding meshes (`native_turns.cut_winding`, `native_turns.curve`, `native_turns.coverage`, `native_turns.outward`), cross-curve CT profiling and dynamic-programming continuous bright-line tracking (`native_turns.profiles`, `native_turns.sheet_support`, `native_turns.further`, `native_turns.bright_line`), seam verification and spiral chaining (`native_turns.seam`, `native_turns.verdict`, `native_turns.join`, `native_turns.spiral`), and exact per-turn banded / multi-height stacked minimum-cut solvers (`native_turns.solve_banded`, `native_turns.solve_stacked`, `native_turns.track_joint`).
+- **[`turn_placement/sheet_numbers.py`](turn_placement/sheet_numbers.py) — Global integer sheet numbering from orthogonal fibre bands:**
+  - Surface-free 3D layer slope estimation and Neumann DCT Poisson carrier flattening (`sheet_numbers.slopes`, `sheet_numbers.height`, `sheet_numbers.carrier`, `sheet_numbers.flatten`), orthogonal papyrus fibre band segmentation and linking (`sheet_numbers.fibres`, `sheet_numbers.classes`, `sheet_numbers.Bands`), and exact discrete convex level-move integer optimization (`sheet_numbers.Terms`, `sheet_numbers.start`, `sheet_numbers.move`, `sheet_numbers.solve`, `sheet_numbers.price`).
+- **[`turn_placement/sheet_identity.py`](turn_placement/sheet_identity.py) — Axial-fibre landmark ribbons, inner-face DP routing, and rim/gap auditing:**
+  - Slice-preserving axial spline frames (`sheet_identity.frame_curve`, `sheet_identity.straighten_frame`) and 3D chart-normal resampling (`sheet_identity.chart_grid`, `sheet_identity.chart_normals`, `sheet_identity.straighten_chart`), bidirectional inner-face DP routing (`sheet_identity.follow_faces`, `sheet_identity.compose`), axial-fibre landmark ribbons and cross-boundary continuity tests (`sheet_identity.slices`, `sheet_identity.ribbon`, `sheet_identity.across`, `sheet_identity.Rule`, `sheet_identity.judge_identity`), dual-scan rim material classification with planted controls (`sheet_identity.gap_part`, `sheet_identity.planted`, `sheet_identity.gap_verdict`), and rim outer-surface continuation (`sheet_identity.rim_both`, `sheet_identity.rim_surfaces`, `sheet_identity.rim_kind`).
+
+Minimal standalone verification on synthetic inputs:
+
+```python
+import numpy as np
+from turn_placement import ordered_turns, native_turns
+
+rng = np.random.default_rng(7)
+cost = rng.normal(0.0, 1.0, size=(2, 1, 8, 6))
+S, energy = ordered_turns.solve(cost, pairs=[(0, 1, 2, 6)], step=1, smooth=0.4, follow=[1, None])
+print("ordered valid:", ordered_turns.check(S, [(0, 1, 2, 6)], step=1, follow=[1, None]), "shape:", S.shape)
+
+band_cost = rng.normal(0.0, 1.0, size=(3, 8, 5))
+base = np.repeat(np.array([[0], [4], [8]]), 8, axis=1)
+S_b, _ = native_turns.solve_banded(band_cost, base=base, least=3, step=1, move=0.2)
+print("banded valid:", native_turns.check_banded(S_b, least=3, step=1), "shape:", S_b.shape)
 ```
 
 ## How it works
