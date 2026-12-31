@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  test-and-coverage:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -28,15 +28,45 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest Pillow
+          pip install -r requirements.txt pytest pytest-cov Pillow
 
       - name: Build native neighbor library
         run: |
           cc -std=c99 -O3 -ffp-contract=off -fopenmp -fPIC -shared native_neighbors.c -o libnative_neighbors.so
 
-      - name: Run pytest suite
+      - name: Run pytest suite (JIT enabled)
         run: |
           OMP_WAIT_POLICY=PASSIVE python -m pytest -q
+
+      - name: Run coverage gate (>= 95%) and verify assets/coverage.svg
+        run: |
+          NUMBA_DISABLE_JIT=1 OMP_WAIT_POLICY=PASSIVE python -m pytest \
+            --cov=. \
+            --cov-config=.coveragerc \
+            --cov-report=term-missing \
+            --cov-report=json:/tmp/cov.json \
+            --cov-fail-under=95
+          python - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          cov = json.loads(Path("/tmp/cov.json").read_text(encoding="utf-8"))
+          measured = float(cov["totals"]["percent_covered"])
+          assert measured >= 95.0, f"Coverage {measured:.2f}% < 95.0%"
+
+          badge_path = Path("assets/coverage.svg")
+          assert badge_path.is_file(), "Missing assets/coverage.svg"
+          svg = badge_path.read_text(encoding="utf-8")
+          matches = re.findall(r"([0-9]+(?:\.[0-9]+)?)%", svg)
+          assert matches, f"No percentage found in assets/coverage.svg:\n{svg}"
+          badge_pct = float(matches[-1])
+          assert badge_pct >= 95.0, f"Badge percentage {badge_pct:.1f}% < 95.0%"
+          assert abs(badge_pct - measured) <= 1.0, (
+              f"Badge {badge_pct:.1f}% differs from measured {measured:.2f}% by > 1.0 pp"
+          )
+          print(f"Verified coverage badge {badge_pct:.1f}% against measured {measured:.2f}%.")
+          PY
 
       - name: Run Quick Start pipeline end-to-end on sample/
         run: |
@@ -200,3 +230,14 @@ jobs:
           assert readme_anchors_checked >= 10, f"Expected >= 10 TOC anchors in README.md, checked {readme_anchors_checked}"
           print(f"Markdown validation passed across {len(md_files)} files ({readme_anchors_checked} README anchors checked).")
           PY
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and run Docker test container
+        run: |
+          docker build -t cut-and-rejoin:ci .
+          docker run --rm cut-and-rejoin:ci

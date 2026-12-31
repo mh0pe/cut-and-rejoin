@@ -3,6 +3,7 @@
 *Part of my [Vesuvius Challenge work log](https://github.com/mh0pe/vesuvius-worklog).*
 
 [![CI](https://github.com/mh0pe/cut-and-rejoin/actions/workflows/ci.yml/badge.svg)](https://github.com/mh0pe/cut-and-rejoin/actions/workflows/ci.yml)
+[![Coverage](assets/coverage.svg)](https://github.com/mh0pe/cut-and-rejoin/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 
@@ -28,6 +29,7 @@ The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`
 - [Installation & Quick Start](#installation--quick-start)
   - [Running on your own scroll](#running-on-your-own-scroll)
   - [Counting layer changes](#counting-layer-changes)
+- [Docker](#docker)
 - [Optional native neighbor lookup](#optional-native-neighbor-lookup)
 - [Sheet Recovery v3](#sheet-recovery-v3)
 - [How it works](#how-it-works)
@@ -166,6 +168,22 @@ python3 join.py trace.npz first/unit_z* --unjoined --roll rolls.json --scroll PH
 python3 count_jumps.py trace.npz sheets.npz --roll rolls.json --scroll PHerc1451 --known known/PHerc1451.npz
 ```
 
+## Docker
+
+Build and run the self-contained CPU container ([`Dockerfile`](Dockerfile)), which compiles `libnative_neighbors.so` with OpenMP and runs the full test suite by default:
+
+```bash
+docker build -t cut-and-rejoin:ci .
+docker run --rm cut-and-rejoin:ci
+```
+
+You can also run `cut.py`, `join.py`, or `to_tifxyz.py` inside the container by overriding the command and mounting a host directory:
+
+```bash
+docker run --rm -v "$PWD/out:/tmp/out" cut-and-rejoin:ci \
+  python3 cut.py sample/first/unit_z05680_05952.npz sample/second/unit_z05680_05952.npz /tmp/out --roll rolls.json --scroll PHerc0332
+```
+
 ## Optional native neighbor lookup
 
 The CPU spatial-hash kernels from the Verda work ([`native_neighbors.c`](native_neighbors.c) + [`native_neighbors.py`](native_neighbors.py), backed by [`vesuvius_spatial_core.h`](vesuvius_spatial_core.h)) accelerate `cells()` and `nearest()` in `cut.py` and `join.py`. They use the exact same eight-voxel cells and tie-breaking nearest-point rules as the Numba version in [`traces.py`](traces.py). Include `-fopenmp` to enable multi-threaded lookup, and set `OMP_WAIT_POLICY=PASSIVE` when running alongside multi-process workloads:
@@ -248,7 +266,7 @@ No point is moved. Every sheet stays where the tracer put it.
 
 ## Contributing & Support
 
-- **Issues and pull requests:** Open bug reports or pull requests on [`mh0pe/cut-and-rejoin`](https://github.com/mh0pe/cut-and-rejoin/issues). Run `OMP_WAIT_POLICY=PASSIVE python3 -m pytest -q` and `python3 results/charts.py` before submitting changes.
+- **Contribution guide & coverage gate:** See [`CONTRIBUTING.md`](CONTRIBUTING.md) for local setup, Docker verification, and the `NUMBA_DISABLE_JIT=1` `>= 95%` statement coverage requirement ([`.coveragerc`](.coveragerc)). Open bug reports or pull requests on [`mh0pe/cut-and-rejoin`](https://github.com/mh0pe/cut-and-rejoin/issues).
 - **Synthetic fixtures and data hygiene:** Use **synthetic fixtures only** in tests and examples. Never commit or post unpublished papyrus readings, sealed or restricted scroll coordinates (including `PHerc. Paris 4` or `PHerc. 1447`), model weights, or raw `CC BY-NC 4.0` CT slices/images beyond the documented open-data sample extracts described in [`DATA.md`](DATA.md).
 
 ## Credit and license
