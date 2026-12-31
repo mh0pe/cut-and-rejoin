@@ -11,24 +11,31 @@ from pathlib import Path
 import numpy as np
 
 
+_BACKEND = "local"
 try:
     _lib = ct.CDLL(str(Path(__file__).resolve().with_name("libnative_neighbors.so")))
 except OSError as exc:
-    raise ImportError(f"Native neighbor library unavailable: {exc}") from exc
+    try:
+        from native import kernels as _vk  # type: ignore
+        _lib = None
+        _BACKEND = "vesuvius_core"
+    except ImportError:
+        raise ImportError(f"Native neighbor library unavailable: {exc}") from exc
 
 _ptr = ct.c_void_p
 _size = ct.c_int64
-try:
-    _keys = {np.float32: _lib.keys_cpu_f32, np.float64: _lib.keys_cpu_f64}
-    _search = {np.float32: _lib.nearest_hash_cpu_f32, np.float64: _lib.nearest_hash_cpu_f64}
-except AttributeError as exc:
-    raise ImportError("Rebuild libnative_neighbors.so from native_neighbors.c") from exc
-for _fn in _keys.values():
-    _fn.argtypes = [_ptr, _size, _ptr]
-    _fn.restype = None
-for _fn in _search.values():
-    _fn.argtypes = [_ptr, _size, _ptr, _ptr, _ptr, _size, ct.c_double, _ptr]
-    _fn.restype = None
+if _BACKEND == "local":
+    try:
+        _keys = {np.float32: _lib.keys_cpu_f32, np.float64: _lib.keys_cpu_f64}
+        _search = {np.float32: _lib.nearest_hash_cpu_f32, np.float64: _lib.nearest_hash_cpu_f64}
+    except AttributeError as exc:
+        raise ImportError("Rebuild libnative_neighbors.so from native_neighbors.c") from exc
+    for _fn in _keys.values():
+        _fn.argtypes = [_ptr, _size, _ptr]
+        _fn.restype = None
+    for _fn in _search.values():
+        _fn.argtypes = [_ptr, _size, _ptr, _ptr, _ptr, _size, ct.c_double, _ptr]
+        _fn.restype = None
 
 
 def _points(a, dtype):
@@ -43,6 +50,8 @@ def _points(a, dtype):
 
 def cells(P):
     """Return the key of the eight-voxel cell containing each point."""
+    if _BACKEND == "vesuvius_core":
+        return _vk.cells(P)
     dtype = np.float32 if np.asarray(P).dtype == np.float32 else np.float64
     P = _points(P, dtype)
     out = np.empty(len(P), dtype=np.int64)
@@ -56,6 +65,8 @@ def nearest(Q, P, K, I, reach=5.5):
     I is a stable sort of the cell keys of P and K holds those keys in
     sorted order. The search visits the query cell and its 26 neighbors.
     """
+    if _BACKEND == "vesuvius_core":
+        return _vk.nearest(Q, P, K, I, reach=reach)
     single = np.asarray(Q).dtype == np.float32 and np.asarray(P).dtype == np.float32
     dtype = np.float32 if single else np.float64
     Q, P = _points(Q, dtype), _points(P, dtype)
