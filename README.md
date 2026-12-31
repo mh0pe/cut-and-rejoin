@@ -8,7 +8,7 @@ A tracer follows papyrus sheets through a scroll scan. Now and then it slips fro
 - **`join.py`** joins the parts of all slabs, and refuses every join that couldn't be rolled papyrus.
 - **`to_tifxyz.py`** writes the sheets as tifxyz meshes for VC3D and the ink programs.
 
-They work on traces of [HerculeX](https://github.com/adambetka2/HerculeX) (`unroll-trace --save-graph`), read no scan and need no graphics card.
+They work on traces of [HerculeX](https://github.com/adambetka2/HerculeX) (`unroll-trace --save-graph`), read no scan and need no graphics card. The optional native kernel shares `vesuvius_spatial_core.h` with [`mh0pe/vesuvius-accelerators`](https://github.com/mh0pe/vesuvius-accelerators), `scans.py` delegates to `vesuvius_core` when installed (with standalone fallback), and `sheet_recovery_v3/` provides standalone v3 recovery helpers.
 
 ![One place in PHerc. 1451](pictures/PHerc1451-z12966.jpg)
 

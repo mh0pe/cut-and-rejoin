@@ -72,12 +72,20 @@ def grid(P, turns, r, roll, outward):
 
 
 def write(V, folder, name, voxel, scan=''):
+    meta = dict(uuid=name, type='seg', format='tifxyz', scale=[1 / STEP, 1 / STEP], voxelsize_um=voxel, scan=scan)
+    try:
+        from vesuvius_core.surfaces import save_tifxyz
+        save_tifxyz(folder, V, meta)
+        return
+    except ImportError:
+        pass
     os.makedirs(folder, exist_ok=True)
     ok = np.isfinite(V).all(-1)
     for i, c in enumerate('zyx'):
         tifffile.imwrite(f'{folder}/{c}.tif', np.where(ok, V[..., i], -1).astype('f4'))
     box = [f(V[ok], 0)[::-1].tolist() for f in (np.min, np.max)]
-    json.dump(dict(uuid=name, type='seg', format='tifxyz', scale=[1 / STEP, 1 / STEP], bbox=box, voxelsize_um=voxel, scan=scan), open(f'{folder}/meta.json', 'w'), indent=1)
+    meta['bbox'] = box
+    json.dump(meta, open(f'{folder}/meta.json', 'w'), indent=1)
 
 
 def main(file, out, roll, name, least_cm2):
