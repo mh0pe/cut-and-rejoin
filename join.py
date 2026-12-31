@@ -18,13 +18,19 @@ import numba as nb
 import numpy as np
 from numba import types
 from numba.typed import Dict
-from traces import Roll, load, slices, cells, nearest, TWO
+from traces import Roll, load, slices, TWO
+
+try:
+    from native_neighbors import cells, nearest
+except ImportError:
+    from traces import cells, nearest
 
 ANGLES, LEAST_VOTES, AGREE, BREAK, SPARE = 1024, 20, .8, .02, 3
 KEY, STATE = types.UniTuple(types.int64, 3), types.UniTuple(types.int64, 2)
 
 
-@nb.njit(cache=True)
+# Keep these kernels process-local. Reusing a disk-cached join can crash a later run.
+@nb.njit(cache=False)
 def fits(x0, x1, shift, sheet, col, turn, near, far, cs, cpart, cturn, cnear, cfar, R, O, out):
     """cells x0 to x1 of one part, moved by `shift` turns, against the cells of a sheet in the same columns: right place, wrong place, wrong order"""
     good = bad = order = 0
@@ -46,13 +52,13 @@ def fits(x0, x1, shift, sheet, col, turn, near, far, cs, cpart, cturn, cnear, cf
     return good, bad, order
 
 
-@nb.njit(cache=True, parallel=True)
+@nb.njit(cache=False, parallel=True)
 def fits_many(J, k, sheet, col, turn, near, far, cs, cpart, cturn, cnear, cfar, R, O, out, res):
     for j in nb.prange(k):
         res[j, 0], res[j, 1], res[j, 2] = fits(J[j, 0], J[j, 1], J[j, 2], sheet, col, turn, near, far, cs, cpart, cturn, cnear, cfar, R, O, out)
 
 
-@nb.njit(cache=True)
+@nb.njit(cache=False)
 def unite(A, B, D, n, ps, pe, col, turn, near, far, cs, cpart, cturn, cnear, cfar, out):
     """step 2. A, B, D: the links, strongest first. Returns the sheet of every part, its shift in turns, and counts of what became of the links"""
     ROOM = 20000

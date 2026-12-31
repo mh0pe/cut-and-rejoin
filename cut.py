@@ -17,7 +17,12 @@ The numbers 3, 3, 8 and 130 were chosen on PHerc. 814 alone.
 import argparse, json, os, time
 import numba as nb
 import numpy as np
-from traces import TWO, Roll, cells, load, nearest, save, slices
+from traces import TWO, Roll, load, save, slices
+
+try:
+    from native_neighbors import cells, nearest
+except ImportError:
+    from traces import cells, nearest
 
 WIDEN, GROW, CARRY, LEAST = 3, 3, 8, 130
 
