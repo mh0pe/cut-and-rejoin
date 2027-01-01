@@ -53,7 +53,7 @@ def _py_nearest(Q, P, K, I, reach=5.5):
     return out
 
 
-def test_shared_header_sha256_matches_verda_offload():
+def test_shared_header_sha256_matches_vesuvius_accelerators():
     peer = next(
         (
             ROOT.parent / name / "native" / "vesuvius_spatial_core.h"

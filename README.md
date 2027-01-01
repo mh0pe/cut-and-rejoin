@@ -212,7 +212,7 @@ docker run --rm -v "$PWD/out:/tmp/out" cut-and-rejoin:ci \
 
 ## Optional native neighbor lookup
 
-The CPU spatial-hash kernels from the Verda work ([`native_neighbors.c`](native_neighbors.c) + [`native_neighbors.py`](native_neighbors.py), backed by [`vesuvius_spatial_core.h`](vesuvius_spatial_core.h)) accelerate `cells()` and `nearest()` in `cut.py` and `join.py`. They use the exact same eight-voxel cells and tie-breaking nearest-point rules as the Numba version in [`traces.py`](traces.py). Include `-fopenmp` to enable multi-threaded lookup, and set `OMP_WAIT_POLICY=PASSIVE` when running alongside multi-process workloads:
+The CPU spatial-hash kernels shared with [`mh0pe/vesuvius-accelerators`](https://github.com/mh0pe/vesuvius-accelerators) ([`native_neighbors.c`](native_neighbors.c) + [`native_neighbors.py`](native_neighbors.py), backed by [`vesuvius_spatial_core.h`](vesuvius_spatial_core.h)) accelerate `cells()` and `nearest()` in `cut.py` and `join.py`. They use the exact same eight-voxel cells and tie-breaking nearest-point rules as the Numba version in [`traces.py`](traces.py). Include `-fopenmp` to enable multi-threaded lookup, and set `OMP_WAIT_POLICY=PASSIVE` when running alongside multi-process workloads:
 
 ```bash
 cc -std=c99 -O3 -ffp-contract=off -fopenmp -fPIC -shared native_neighbors.c -o libnative_neighbors.so
