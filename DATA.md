@@ -13,6 +13,8 @@ The changes made: cut to the parts shown, positions rounded to an eighth of a vo
 
 Source: Giorgio Angelotti, Stephen Parsons, Sean Johnson, Elian Rafael Dal Prà, Johannes Rudolph, Paul Tafforeau, Alessandro Mirone, Paul Henderson, Hendrik Schilling, Forrest McDonald, David Josey, Youssef Nader, C. Seth Parker, W. Brent Seales. *Vesuvius Challenge - CT Scans of Herculaneum Papyri*. Vesuvius Challenge. https://scrollprize.org/data
 
+EduceLab-Scrolls citation: Stephen Parsons, C. Seth Parker, Christy Chapman, Mami Hayashida, and W. Brent Seales. 2023. *EduceLab-Scrolls: Verifiable Recovery of Text from Herculaneum Papyri Using X-ray CT.* arXiv:2304.02084. https://arxiv.org/abs/2304.02084
+
 `known/` is made from [ATLAS-30K](https://huggingface.co/datasets/Qualzz20/ATLAS-30K) by Qualzz20 and stays under its MIT license, see `known/LICENSE`. Changed: every fourth position each way is kept, and the pieces of PHerc. 1451 were moved to the scan that the sheets were traced on.
 
 The scans themselves aren't in this folder. `count_jumps.py` reads them from the public store.

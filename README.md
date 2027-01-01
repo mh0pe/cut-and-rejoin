@@ -1,13 +1,13 @@
 # Fewer layer changes and larger sheets: cut where two traces disagree, then join
 
-*Part of my [Vesuvius Challenge work log](https://github.com/mh0pe/vesuvius-worklog).*
-
-*Companion research preprint: [Paper 14 — Non-uniqueness and near-optimality in exact turn assignments for papyrus surface patches](https://github.com/mh0pe/vesuvius-worklog/blob/main/papers/14-non-uniqueness-in-exact-turn-assignments.md).*
+*Part of my **Vesuvius Challenge** open-source portfolio: [vesuvius-worklog](https://github.com/mh0pe/vesuvius-worklog) · [fast-ink-maps](https://github.com/mh0pe/fast-ink-maps) · [vesuvius-accelerators](https://github.com/mh0pe/vesuvius-accelerators) · [vesuvius-hunt-skill](https://github.com/mh0pe/vesuvius-hunt-skill) · [marks-between-scans](https://github.com/mh0pe/marks-between-scans) · [**cut-and-rejoin**](https://github.com/mh0pe/cut-and-rejoin) · [Research Preprints](https://github.com/mh0pe/vesuvius-worklog/tree/main/papers)*
 
 [![CI](https://github.com/mh0pe/cut-and-rejoin/actions/workflows/ci.yml/badge.svg)](https://github.com/mh0pe/cut-and-rejoin/actions/workflows/ci.yml)
 [![Coverage](assets/coverage.svg)](https://github.com/mh0pe/cut-and-rejoin/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+
+> **Companion research preprints:** [Paper 14 — Non-uniqueness in exact turn assignments](https://github.com/mh0pe/vesuvius-worklog/blob/main/papers/14-non-uniqueness-in-exact-turn-assignments.md) · [Paper 18 — When the Vesuvius surface score rewards merged sheets](https://github.com/mh0pe/vesuvius-worklog/blob/main/papers/18-when-vesuvius-surface-score-rewards-merged-sheets.md) · [Paper 00 — Reassessment of 1,109 methods set aside](https://github.com/mh0pe/vesuvius-worklog/blob/main/papers/00-reassessment-of-methods-set-aside.md)
 
 A 3D papyrus sheet tracer such as [HerculeX](https://github.com/adambetka2/HerculeX) (`unroll-trace --save-graph`) follows rolled papyrus layers through a CT scan of a carbonized scroll. Now and then it slips across a gap from one wrap to the next ("layer change"), putting everything downstream on the wrong turn. These CPU-only tools detect most of those layer slips without reading raw CT volumes or requiring a GPU, cut around disagreements between two independent traces, and rejoin the agreed fragments into larger sheets:
 
@@ -16,11 +16,19 @@ A 3D papyrus sheet tracer such as [HerculeX](https://github.com/adambetka2/Hercu
 - **[`to_tifxyz.py`](to_tifxyz.py)** exports joined sheets as **`tifxyz` 3D surface coordinate meshes** (`z.tif`, `y.tif`, `x.tif` 2D coordinate grids plus `meta.json` mapping unfolded page pixels to 3D scan voxels) for `VC3D` and downstream ink-detection readers.
 - **[`count_jumps.py`](count_jumps.py)** measures layer-change rates at equal area against **`ATLAS-30K` reference papyrus pieces** ([`Qualzz20/ATLAS-30K`](https://huggingface.co/datasets/Qualzz20/ATLAS-30K), independently traced reference patches in [`known/`](known)) using the raw CT scan as judge.
 
-The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`](vesuvius_spatial_core.h) with [`mh0pe/vesuvius-accelerators`](https://github.com/mh0pe/vesuvius-accelerators), [`scans.py`](scans.py) delegates to `vesuvius_core` when installed (with a standalone OME-Zarr / `.vcd3d.zarr` fallback), [`sheet_recovery_v3/`](sheet_recovery_v3) provides standalone v3 flattening, multi-witness layer-step cutting, and outer-wrapping detection helpers, [`unroll_skeleton/`](unroll_skeleton), [`continuation/`](continuation), and [`geometry_qa/`](geometry_qa) provide portable pure-`numpy`/`scipy` winding-field skeleton, column/harmonic continuation, and label-free geometry QA packages, and [`turn_placement/`](turn_placement) provides pure-`numpy`/`scipy` exact combinatorial turn-placement, sheet-numbering, and fibre-ribbon sheet-identity solvers.
+The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`](vesuvius_spatial_core.h) with [`mh0pe/vesuvius-accelerators`](https://github.com/mh0pe/vesuvius-accelerators), and [`scans.py`](scans.py) delegates to `vesuvius_core` when installed (with a standalone OME-Zarr / `.vcd3d.zarr` fallback). Companion pure-`numpy`/`scipy` packages cover post-tracing flattening and multi-witness cutting ([`sheet_recovery_v3/`](sheet_recovery_v3)), winding-field estimation ([`unroll_skeleton/`](unroll_skeleton)), sheet continuation ([`continuation/`](continuation)), label-free geometry QA ([`geometry_qa/`](geometry_qa)), and global turn placement and sheet identity ([`turn_placement/`](turn_placement), including [`sheet_identity.py`](turn_placement/sheet_identity.py)).
 
 ![One place in PHerc. 1451](pictures/PHerc1451-z12966.jpg)
 
 *One place in PHerc. 1451, 1.4 mm wide. Left: a single sheet of the trace changes from one layer to the next. Right: the same place after cutting and joining. The points are the traced sheets where they cross this slice.*
+
+```mermaid
+flowchart LR
+    A["Dual HerculeX Slabs (m7 + lasagna)"] --> B["cut.py (Disagreement Cuts)"]
+    B --> C["join.py (sheets.npz)"]
+    C --> D["to_tifxyz.py (VC3D Meshes)"]
+    C --> E["count_jumps.py (ATLAS-30K Audit)"]
+```
 
 ## Table of Contents
 
@@ -33,21 +41,22 @@ The optional native C99/OpenMP neighbor kernel shares [`vesuvius_spatial_core.h`
   - [Counting layer changes](#counting-layer-changes)
 - [Docker](#docker)
 - [Optional native neighbor lookup](#optional-native-neighbor-lookup)
-- [Sheet Recovery v3](#sheet-recovery-v3)
-- [Unroll Skeleton, Continuation & Geometry QA](#unroll-skeleton-continuation--geometry-qa)
-- [Turn Placement and Sheet Identity](#turn-placement-and-sheet-identity)
+- [Package & Module Overview](#package--module-overview)
+  - [Sheet Recovery v3](#sheet-recovery-v3)
+  - [Unroll Skeleton, Continuation & Geometry QA](#unroll-skeleton-continuation--geometry-qa)
+  - [Turn Placement and Sheet Identity](#turn-placement-and-sheet-identity)
 - [How it works](#how-it-works)
-- [Limits & provenance](#limits--provenance)
+- [Scope, Limits & Provenance](#scope-limits--provenance)
   - [When not to use this](#when-not-to-use-this)
 - [Contributing & Support](#contributing--support)
-- [Credit and license](#credit-and-license)
+- [Credit, Data & License](#credit-data--license)
 - [How it was made](#how-it-was-made)
 
 ## Results
 
-Four scrolls, tested on independent pieces of papyrus ([ATLAS-30K](https://huggingface.co/datasets/Qualzz20/ATLAS-30K)) with the raw scan as judge. All four rows of a scroll start from the same trace and are compared **at the same area**, because cutting alone always looks better when it simply throws papyrus away. HerculeX was run slab by slab, so its own sheets end where a slab ends. "Joined only" shows what joining does by itself. The area is that of the sheets. Layer changes are counted where known pieces lie, which is a small part of it (see [Limits & provenance](#limits--provenance)).
+Four scrolls, tested on independent pieces of papyrus ([ATLAS-30K](https://huggingface.co/datasets/Qualzz20/ATLAS-30K)) with the raw scan as judge. All four rows of a scroll start from the same trace and are compared **at the same area**, because cutting alone always looks better when it simply throws papyrus away. HerculeX was run slab by slab, so its own sheets end where a slab ends. "Joined only" shows what joining does by itself. The area is that of the sheets. Layer changes are counted where known pieces lie, which is a small part of it (see [Scope, Limits & Provenance](#scope-limits--provenance)).
 
-| Scroll | Area compared, cm2 | | Layer changes in 100 steps of 40 voxels (.4 mm) | Half of the area lies in sheets of at least (`N50`), cm2 |
+| Scroll | Area compared, cm² | Variant | Layer changes in 100 steps of 40 voxels (.4 mm) | Half of the area lies in sheets of at least (`N50`), cm² |
 |---|---:|---|---:|---:|
 | **PHerc. 1299**, 22 slabs | 1,536 | HerculeX's trace | 1.32 | 0.86 |
 | | | cut only | 0.32 | 0.14 |
@@ -67,6 +76,8 @@ Four scrolls, tested on independent pieces of papyrus ([ATLAS-30K](https://huggi
 | | | **cut and joined** | **0.31** | **24.0** |
 
 ![Cut and rejoin vs baselines at equal area](results/four-scrolls.png)
+
+*Equal-area comparison of layer changes per 100 steps (lower is better) and `N50` sheet size in cm² (higher is better) across the four benchmark scrolls, with random-drop control rates on the right.*
 
 - **Three scrolls gain on both counts.** About two thirds of the layer changes are gone, and the sheets are 1.4 to 2.1 times larger. Size comes from joining, which alone gives 1.6 to 1.9 times. The cut is what removes the layer changes.
 - **The mark set beforehand** was half the changes and 1.5 times the size. PHerc. 1299 and 1451 pass. **PHerc. 1545 just misses the size** (1.41 times).
@@ -88,16 +99,21 @@ Per-scroll metrics are recorded in [`results/multi_scroll.csv`](results/multi_sc
 
 ![Wider two-trace corpus](results/wider-scrolls.png)
 
+*Traced area (cm²), sheet count, and layer-change rate across the larger unsealed two-trace scrolls in `whole-sheets-20261224`.*
+
 Across 23 unsealed scrolls (`whole-sheets-20261224`), traced output totals `36,194 cm²` (`32,136 cm²` across 14 two-trace scrolls):
 
-- **PHerc. 800:** `709` sheets, `5,865 cm²`, largest sheet `137 cm²`.
-- **PHerc. 125:** `670` sheets, `3,716 cm²`, `0.47` changes/100 on `1,626,916` steps vs `0.78` (1-trace), `2.6×` area.
-- **PHerc. 191:** `417` sheets, `2,019 cm²`, `0.41` vs `0.67`, `3.4×` area.
-- **PHerc. 358:** `378` sheets, `1,942 cm²`, `0.26` vs `0.53`, `3.8×` area.
-- **PHerc. 813:** `329` sheets, `1,917 cm²`, `0.21` changes/100.
-- **PHerc. 826:** `354` sheets, `1,824 cm²`, `0.45` changes/100.
-- **PHerc. 1218:** `271` sheets, `1,262 cm²`, `0.42` changes/100.
-- **PHerc. 257:** `0.59` changes/100 (fails the `≤ 0.50` target).
+| Scroll | Sheets | Area (cm²) | Changes / 100 steps | Detail / vs 1-trace | Status |
+|---|---:|---:|---:|---|---|
+| **PHerc. 800** | 709 | 5,865 | — | Largest sheet `137 cm²` | — |
+| **PHerc. 125** | 670 | 3,716 | 0.47 | `1,626,916` steps; vs `0.78` (1-trace), `2.6×` area | `≤ 0.50` |
+| **PHerc. 191** | 417 | 2,019 | 0.41 | vs `0.67` (1-trace), `3.4×` area | `≤ 0.50` |
+| **PHerc. 358** | 378 | 1,942 | 0.26 | vs `0.53` (1-trace), `3.8×` area | `≤ 0.50` |
+| **PHerc. 813** | 329 | 1,917 | 0.21 | — | `≤ 0.50` |
+| **PHerc. 826** | 354 | 1,824 | 0.45 | — | `≤ 0.50` |
+| **PHerc. 1218** | 271 | 1,262 | 0.42 | — | `≤ 0.50` |
+| **PHerc. 257** | — | — | **0.59** | — | **Fails `≤ 0.50`** |
+
 - **Public uncut baseline:** 11 public uncut whole-scroll HerculeX m7 sets (`broekzak/herculex_sheets`, `≥ 100k` steps) measure `0.66–3.06` changes/100 (`0/11 ≤ 0.50`).
 - **Negative ablation (3rd trace):** adding a 3rd trace discards extra area (`-18%` on PHerc. 332; `30,539 → 24,544 cm²` across 13 scrolls).
 
@@ -207,7 +223,18 @@ The tools fall back to Numba when `libnative_neighbors.so` is absent (or delegat
 
 The native lookup also matched more than 1.4 million reference queries on the two PHerc. 332 sample slabs.
 
-## Sheet Recovery v3
+## Package & Module Overview
+
+| Package / Module | Purpose |
+|---|---|
+| [`sheet_recovery_v3/`](sheet_recovery_v3) | Metric re-flattening (`flat.py`), multi-witness layer-step cutting & gap bonding (`layers.py`), and outer-shell / wrapping-film detection (`wrapping.py`). |
+| [`unroll_skeleton/`](unroll_skeleton) | `(W, M)` unroll contract & resumable traversal, GWN/Laplacian CG winding solver, intensity-valley edge classifiers, and discrete winding-gradient integration. |
+| [`continuation/`](continuation) | Normal-dyad column tracing (`finite_columns.py`, `physical_dyad.py`), anisotropic harmonic gap bridging (`harmonic_gap.py`), and chart continuation (`trace_continuation.py`). |
+| [`geometry_qa/`](geometry_qa) | Label-free non-crossing and winding-integrality checks, exact rational UV injectivity audits, BCPA scoring, bootstrap intervals, and relabel invariance. |
+| [`turn_placement/`](turn_placement) | Ordered multi-surface spiral turn placement (`ordered_turns.py`), winding cross-sections & banded turn solvers (`native_turns.py`), and fibre-band integer sheet numbering (`sheet_numbers.py`); plus `sheet_identity.py` below. |
+| [`turn_placement/sheet_identity.py`](turn_placement/sheet_identity.py) | Axial-fibre landmark ribbons, bidirectional inner-face DP routing, dual-scan rim material classification with planted controls, and rim outer-surface continuation. |
+
+### Sheet Recovery v3
 
 [`sheet_recovery_v3/`](sheet_recovery_v3) (`from sheet_recovery_v3 import flat, layers, wrapping`) bundles three standalone post-tracing modules containing generic geometry and CT-profile algorithms (no scroll coordinate lists, Drive IDs, or private paths are embedded):
 
@@ -243,7 +270,7 @@ flattened shape: (21, 22, 3) kept: 400 within5: 1.0
 air threshold: 86
 ```
 
-## Unroll Skeleton, Continuation & Geometry QA
+### Unroll Skeleton, Continuation & Geometry QA
 
 Three standalone, pure-`numpy`/`scipy` CPU packages extend `cut-and-rejoin` with volumetric winding-field estimation, inter-slab sheet continuation, and label-free geometry quality assurance (covered on synthetic fixtures in [`tests/test_skeleton_continuation_qa.py`](tests/test_skeleton_continuation_qa.py)):
 
@@ -265,7 +292,7 @@ Run the package coverage suite on synthetic fixtures:
 python3 -m pytest --cov=unroll_skeleton --cov=continuation --cov=geometry_qa --cov-fail-under=95 tests/test_skeleton_continuation_qa.py
 ```
 
-## Turn Placement and Sheet Identity
+### Turn Placement and Sheet Identity
 
 [`turn_placement/`](turn_placement) (`from turn_placement import ordered_turns, native_turns, sheet_numbers, sheet_identity`; see [`turn_placement/README.md`](turn_placement/README.md)) provides four pure-`numpy`/`scipy` packages for global spiral turn placement, orthogonal-fibre sheet numbering, and row-by-row sheet-identity verification without compiled solver dependencies:
 
@@ -303,13 +330,13 @@ print("banded valid:", native_turns.check_banded(S_b, least=3, step=1), "shape:"
 
 No point is moved. Every sheet stays where the tracer put it.
 
-## Limits & provenance
+## Scope, Limits & Provenance
 
 - **31 December trace provenance:** `37/37` primary traces and `12/37` exact secondary traces match SHA-256 (`5/5` PHerc. 1451 and `5/5` PHerc. 332 re-verified from raw traces to every decimal in [`results/four-scrolls.csv`](results/four-scrolls.csv), `2/22` PHerc. 1299, `0/5` PHerc. 1545). The original per-step tables are missing, so the full four-scroll benchmark cannot be rerun from this release alone.
 - **You need a second trace,** which takes as long as the first, and a second picture. For many scrolls no gap field is published yet.
 - **One change in 240 to 330 steps is left.** The cut can't see a mistake that both traces make.
 - **Drift and wrapping film:** `6–10` voxel drift steps are excluded (`<5` pp relative change). Wrapping film can appear near scroll rims (`22/692` sheets across 7 scrolls).
-- **The known pieces cover little:** 11 cm2 on PHerc. 1299, 13 on 1451, 33 on 1545 and 8 on 332. They lie in 1,150 slices of 1451 and 2,900 of 1299. The numbers speak for those places.
+- **The known pieces cover little:** 11 cm² on PHerc. 1299, 13 on 1451, 33 on 1545 and 8 on 332. They lie in 1,150 slices of 1451 and 2,900 of 1299. The numbers speak for those places.
 - **Tested on five slabs** of 1451, 1545 and 332. On 1299 all slabs were traced and joined.
 - **No comparison with a person's tracing** and none with the newest tracers. The comparison is with HerculeX's own trace.
 - **No person has checked the sheets.** Programs did all the counting.
@@ -323,11 +350,16 @@ No point is moved. Every sheet stays where the tracer put it.
 ## Contributing & Support
 
 - **Contribution guide & coverage gate:** See [`CONTRIBUTING.md`](CONTRIBUTING.md) for local setup, Docker verification, and the `NUMBA_DISABLE_JIT=1` `>= 95%` statement coverage requirement ([`.coveragerc`](.coveragerc)). Open bug reports or pull requests on [`mh0pe/cut-and-rejoin`](https://github.com/mh0pe/cut-and-rejoin/issues).
-- **Synthetic fixtures and data hygiene:** Use **synthetic fixtures only** in tests and examples. Never commit or post unpublished papyrus readings, sealed or restricted scroll coordinates (including `PHerc. Paris 4` or `PHerc. 1447`), model weights, or raw `CC BY-NC 4.0` CT slices/images beyond the documented open-data sample extracts described in [`DATA.md`](DATA.md).
+- **Synthetic fixtures and data hygiene:** Use **synthetic fixtures only** in tests and examples. Never commit or post unpublished papyrus readings, sealed or restricted scroll coordinates (including `PHerc. 1447`), model weights, or raw `CC BY-NC 4.0` CT slices/images beyond the documented open-data sample extracts described in [`DATA.md`](DATA.md).
 
-## Credit and license
+## Credit, Data & License
 
-The code is under the MIT license ([`LICENSE`](LICENSE)). It reads the files of [HerculeX](https://github.com/adambetka2/HerculeX) by Adam Betka (MIT), which does the tracing, and holds none of its code. The author of HerculeX hasn't reviewed this. Related trace-repair and sheet tools include [OneSheet](https://github.com/praysimanjuntak/onesheet) by Pray Apostel, [layerslip](https://github.com/cwklurks/layerslip) by `cwklurks`, [fiberjoin](https://github.com/rotem4997/fiberjoin) by Rotem Ashkenazi, [sheetvote](https://github.com/samvsnvsn/sheetvote) by `samvsnvsn`, `ROSSAAT`, and Papyrus Ridge by Waleed (`waleed2247`). We compared the four variants in this repository with the original slab-by-slab HerculeX trace. The known pieces in [`known/`](known) are from [ATLAS-30K](https://huggingface.co/datasets/Qualzz20/ATLAS-30K) by Qualzz20 (MIT, [`known/LICENSE`](known/LICENSE)): every fourth position each way, and those of 1451 moved to the scan that the sheets were traced on. The sample traces and pictures are made from the Vesuvius Challenge's open data and keep its license, CC BY-NC 4.0, see [`DATA.md`](DATA.md).
+- **Code license:** MIT ([`LICENSE`](LICENSE)).
+- **Tracer & related tools:** It reads the files of [HerculeX](https://github.com/adambetka2/HerculeX) by Adam Betka (MIT), which does the tracing, and holds none of its code. The author of HerculeX hasn't reviewed this. Related trace-repair and sheet tools include [OneSheet](https://github.com/praysimanjuntak/onesheet) by Pray Apostel, [layerslip](https://github.com/cwklurks/layerslip) by `cwklurks`, [fiberjoin](https://github.com/rotem4997/fiberjoin) by Rotem Ashkenazi, [sheetvote](https://github.com/samvsnvsn/sheetvote) by `samvsnvsn`, `ROSSAAT`, and Papyrus Ridge by Waleed (`waleed2247`). We compared the four variants in this repository with the original slab-by-slab HerculeX trace.
+- **Reference patches (`ATLAS-30K`, MIT):** The known pieces in [`known/`](known) are from [ATLAS-30K](https://huggingface.co/datasets/Qualzz20/ATLAS-30K) by Qualzz20 (MIT, [`known/LICENSE`](known/LICENSE)): every fourth position each way, and those of 1451 moved to the scan that the sheets were traced on.
+- **Open data (`CC BY-NC 4.0`):** The sample traces and pictures are made from the Vesuvius Challenge's open data and keep its license, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/); see [`DATA.md`](DATA.md).
+  - Source: Giorgio Angelotti, Stephen Parsons, Sean Johnson, Elian Rafael Dal Prà, Johannes Rudolph, Paul Tafforeau, Alessandro Mirone, Paul Henderson, Hendrik Schilling, Forrest McDonald, David Josey, Youssef Nader, C. Seth Parker, W. Brent Seales. *Vesuvius Challenge - CT Scans of Herculaneum Papyri*. Vesuvius Challenge. https://scrollprize.org/data
+  - **EduceLab-Scrolls:** Stephen Parsons, C. Seth Parker, Christy Chapman, Mami Hayashida, and W. Brent Seales. 2023. *EduceLab-Scrolls: Verifiable Recovery of Text from Herculaneum Papyri Using X-ray CT.* `arXiv:2304.02084`. https://arxiv.org/abs/2304.02084
 
 ## How it was made
 

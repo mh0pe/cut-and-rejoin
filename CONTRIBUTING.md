@@ -47,5 +47,5 @@ docker run --rm cut-and-rejoin:ci
 ## Data Hygiene & Synthetic-Fixture Policy
 
 - **Synthetic fixtures only:** All new unit and integration tests must construct deterministic synthetic trace clouds, meshes, or Zarr volumes in temporary directories (`tmp_path`) without live network requests.
-- **No restricted or unpublished material:** Never commit or post unpublished papyrus readings, coordinates or crops from sealed or restricted scrolls (including `PHerc. Paris 4` or `PHerc. 1447`), neural network weights, downloaded CT volumes, or raw `CC BY-NC 4.0` scan slices beyond the documented open-data extracts listed in [`DATA.md`](DATA.md).
+- **No restricted or unpublished material:** Never commit or post unpublished papyrus readings, coordinates or crops from sealed or restricted scrolls (including embargoed scroll specimens or `PHerc. 1447`), neural network weights, downloaded CT volumes, or raw `CC BY-NC 4.0` scan slices beyond the documented open-data extracts listed in [`DATA.md`](DATA.md).
 - **Licensing:** Code contributions are licensed under MIT ([`LICENSE`](LICENSE)). See [`README.md`](README.md) and [`DATA.md`](DATA.md) for data attribution rules.

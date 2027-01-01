@@ -184,8 +184,8 @@ jobs:
           assert readme_lines[0] == "# Fewer layer changes and larger sheets: cut where two traces disagree, then join", (
               f"Unexpected README line 1: {readme_lines[0]!r}"
           )
-          assert readme_lines[2] == "*Part of my [Vesuvius Challenge work log](https://github.com/mh0pe/vesuvius-worklog).*", (
-              f"Unexpected README line 3: {readme_lines[2]!r}"
+          assert len(readme_lines) >= 3 and "https://github.com/mh0pe/vesuvius-worklog" in readme_lines[2], (
+              f"Unexpected README line 3: {readme_lines[2] if len(readme_lines) >= 3 else None!r}"
           )
 
           readme_anchors_checked = 0
