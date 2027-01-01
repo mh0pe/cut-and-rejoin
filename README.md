@@ -2,6 +2,8 @@
 
 *Part of my [Vesuvius Challenge work log](https://github.com/mh0pe/vesuvius-worklog).*
 
+*Companion research preprint: [Paper 14 — Non-uniqueness and near-optimality in exact turn assignments for papyrus surface patches](https://github.com/mh0pe/vesuvius-worklog/blob/main/papers/14-non-uniqueness-in-exact-turn-assignments.md).*
+
 [![CI](https://github.com/mh0pe/cut-and-rejoin/actions/workflows/ci.yml/badge.svg)](https://github.com/mh0pe/cut-and-rejoin/actions/workflows/ci.yml)
 [![Coverage](assets/coverage.svg)](https://github.com/mh0pe/cut-and-rejoin/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
